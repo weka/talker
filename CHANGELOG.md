@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Agent no longer dies when persisting the seen-jobs registry fails (e.g. disk full); it logs the error and retries on the next scrub
+- talker.service: restart forever, 5 seconds apart (no systemd start limit)
 
 ## [1.9.14] - 2026-06-15
 fixed socket options for mac

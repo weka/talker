@@ -1,5 +1,6 @@
 [Unit]
 Description=talker daemon
+StartLimitIntervalSec=0
 
 [Service]
 User=root
@@ -7,6 +8,9 @@ WorkingDirectory=/root/talker
 # we assume /usr/bin/python exists, if not you should change this or create symbolic link
 ExecStart=/usr/bin/python talker.py
 Restart=always
+RestartSec=5
+# systemd < 230 (EL7) reads the limit from [Service] and ignores StartLimitIntervalSec
+StartLimitInterval=0
 
 [Install]
 WantedBy=multi-user.target
