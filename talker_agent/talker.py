@@ -591,6 +591,7 @@ class TalkerAgent(object):
         self.current_processes = {}
         self.exc_info = None
         self.last_scrubbed = 0
+        self.persist_failing = False
 
     def check_if_seen(self, job_id):
         now = time.time()
@@ -645,6 +646,27 @@ class TalkerAgent(object):
         # for back-compat with python2.6, we don't use dict-comprehension or tuple unpacking
         self.seen_jobs = dict((job_id, last_seen) for job_id, last_seen in self.seen_jobs.items() if (now - last_seen) < JOBS_EXPIRATION)
         logger.debug("Dumping seen-jobs registry (%s items)", len(self.seen_jobs))
+        try:
+            self.persist_seen_jobs()
+        except OSError as e:
+            # a full or failing disk must not kill the agent; the in-memory registry stays valid
+            # last_scrubbed advances so the retry happens on the next scrub rather than on every poll
+            try:
+                os.remove(JOBS_SEEN_TMP)
+            except OSError:
+                pass
+            if self.persist_failing:
+                logger.debug("Still can't persist seen-jobs registry to %s: %s", JOBS_SEEN, e)
+            else:
+                logger.error("Couldn't persist seen-jobs registry to %s, will retry: %s", JOBS_SEEN, e)
+            self.persist_failing = True
+        else:
+            if self.persist_failing:
+                logger.info("Seen-jobs registry persisted successfully again")
+            self.persist_failing = False
+        self.last_scrubbed = now
+
+    def persist_seen_jobs(self):
         with open(JOBS_SEEN_TMP, "w") as f:
             # sudden reboot may corrupt this file
             # the safe approach is to write into a temp file and then rename (-atomic) it
@@ -653,7 +675,6 @@ class TalkerAgent(object):
             os.fsync(f.fileno())
 
         os.rename(JOBS_SEEN_TMP, JOBS_SEEN)
-        self.last_scrubbed = now
 
     def reset_timeout(self, job_id, new_timeout=None, delayed=False):
         job = self.current_processes.get(job_id)

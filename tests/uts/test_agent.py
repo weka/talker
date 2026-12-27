@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import sys
@@ -184,3 +185,19 @@ class TestAgent(unittest.TestCase):
     def test_safe_thread(self):
         _ = self.run_cmd_on_agent('reboot', force=True)
         self.assert_agent_exception(RebootMockException)
+
+    def test_scrub_seen_jobs_survives_disk_errors(self):
+        agent = TalkerAgent()
+        agent.seen_jobs = {'job-1': time()}
+        enospc = OSError(errno.ENOSPC, 'No space left on device')
+
+        with patch('talker_agent.talker.open', side_effect=enospc, create=True):
+            agent.scrub_seen_jobs(now=time())
+        self.assertEqual(list(agent.seen_jobs), ['job-1'])
+        self.assertTrue(agent.persist_failing)
+        self.assertFalse(os.path.exists(JOBS_SEEN_TMP))
+
+        agent.scrub_seen_jobs(now=agent.last_scrubbed + 11)
+        self.assertFalse(agent.persist_failing)
+        with open(JOBS_SEEN) as f:
+            self.assertEqual(list(json.load(f)), ['job-1'])
