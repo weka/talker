@@ -648,7 +648,7 @@ class TalkerAgent(object):
         logger.debug("Dumping seen-jobs registry (%s items)", len(self.seen_jobs))
         try:
             self.persist_seen_jobs()
-        except OSError as e:
+        except (IOError, OSError) as e:
             # a full or failing disk must not kill the agent; the in-memory registry stays valid
             # last_scrubbed advances so the retry happens on the next scrub rather than on every poll
             try:
